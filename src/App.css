@@ -486,3 +486,13 @@ progress::-webkit-progress-value { background: #ff9fb8; }
 .isi-chat .user { align-self: flex-end; background: #ffd6e0; }
 .isi-chat .assistant { align-self: flex-start; background: #e6dcff; }
 .ngobrol > input { width: 60%; padding: 8px 12px; border: 2px dashed #ffb3c6; border-radius: 20px; font-family: inherit; }
+
+.daftar { margin-top: 24px; text-align: left; }
+.daftar > input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 14px;
+  border: 2px dashed #ffb3c6;
+  border-radius: 20px;
+  font-family: inherit;
+}

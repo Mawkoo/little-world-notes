@@ -5,6 +5,11 @@ import coco from "./assets/Coco.png";
 import cocoMerem from "./assets/Coco_merem.png";
 import kodok from "./assets/kodok.png";
 import kodokMerem from "./assets/kodok_merem.png";
+import Backup from "./Backup";
+import StatusPet from "./StatusPet";
+import Hadiah, { Klaim } from "./Hadiah";
+import Riwayat from "./Riwayat";
+import Ide from "./Ide";
 
 const gambar: Record<string, string[]> = {
   oyen: [coco, cocoMerem],
@@ -80,7 +85,8 @@ function App() {
       const terpakai =
         hewan.reduce((total, h) => total + h.makan * 10, 0) +
         MAKANAN.reduce((total, m) => total + (stok.find((s) => s.id === m.id)?.dibeli ?? 0) * m.harga, 0);
-      const koin = tugas.filter((t) => t.selesai).length * 20 + sesi.reduce((total, s) => total + s.koin, 0) - terpakai - belanjaDekor + centang.length * 5;
+      const [klaim, setKlaim] = useState<Klaim[]>([]);
+      const koin = tugas.filter((t) => t.selesai).length * 20 + sesi.reduce((total, s) => total + s.koin, 0) - terpakai - belanjaDekor + centang.length * 5 + klaim.reduce((n, k) => n + k.koin, 0);
 
       async function muat(d: Database) {
         const data = await d.select<Tugas[]>("SELECT * FROM tugas");
@@ -98,6 +104,7 @@ function App() {
 
         setRutin(await d.select<Rutin[]>("SELECT * FROM rutin WHERE dihapus = 0"));
         setCentang(await d.select<Centang[]>("SELECT * FROM centang"));
+        setKlaim(await d.select<Klaim[]>("SELECT * FROM klaim"));
       }
 
       useEffect(() => {
@@ -132,6 +139,8 @@ function App() {
           await d.execute("CREATE TABLE IF NOT EXISTS rutin (id INTEGER PRIMARY KEY, nama TEXT, dihapus INTEGER DEFAULT 0)");
           await d.execute("ALTER TABLE rutin ADD COLUMN hari TEXT DEFAULT '1234560'").catch(() => {});
           await d.execute("CREATE TABLE IF NOT EXISTS centang (rutin_id INTEGER, tanggal TEXT, PRIMARY KEY (rutin_id, tanggal))");
+          await d.execute("CREATE TABLE IF NOT EXISTS klaim (kunci TEXT PRIMARY KEY, koin INTEGER)");
+          await d.execute("CREATE TABLE IF NOT EXISTS catatan (id INTEGER PRIMARY KEY, jenis TEXT, isi TEXT)");
           setDb(d);
           await muat(d);
         }
@@ -391,6 +400,12 @@ function App() {
         setMikir(false);
       }
 
+      function hitungExp(h: Hewan) {
+        return h.makan * 20 + MAKANAN.filter((m) => m.untuk === h.id).reduce(
+          (total, m) => total + (stok.find((s) => s.id === m.id)?.dipakai ?? 0) * m.kenyang, 0
+        );
+      }
+
   return (
     <main className="dashboard">
       <header className="topbar">
@@ -406,10 +421,12 @@ function App() {
         <button className={halaman === "jurnal" ? "aktif" : ""} onClick={() => setHalaman("jurnal")}>📔 Jurnal</button>
         <button className={halaman === "rekap" ? "aktif" : ""} onClick={() => setHalaman("rekap")}>📊 Rekap</button>
         <button className={halaman === "ngobrol" ? "aktif" : ""} onClick={() => setHalaman("ngobrol")}>💬 Ngobrol</button>
+        <button className={halaman === "ide" ? "aktif" : ""} onClick={() => setHalaman("ide")}>💡 Ide</button>
       </nav>
 
       {halaman === "rumah" && (
         <>
+          <Hadiah klaim={klaim} ambil={(kunci, n) => ubahRutin("INSERT OR IGNORE INTO klaim VALUES ($1, $2)", [kunci, n])} />
           <section className={malam ? "dunia malam" : "dunia"} onClick={ajakMain}>
             <span className="jam">
               🕒 {kini.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
@@ -451,6 +468,11 @@ function App() {
                 />
                 <progress value={hitungKenyang(h)} max={100} />
                 <p>Kenyang: {hitungKenyang(h)}/100</p>
+                <StatusPet
+                  kenyang={hitungKenyang(h)}
+                  exp={hitungExp(h)}
+                  rutinBeres={rutinHariIni.length > 0 && beres === rutinHariIni.length}
+                />
                 {MAKANAN.filter((m) => m.untuk === h.id && sisa(m.id) > 0).map((m) => (
                   <button key={m.id} onClick={() => kasihMakan(h, m)}>{m.ikon} {sisa(m.id)}</button>
                 ))}
@@ -637,6 +659,16 @@ function App() {
           ))}
         </section>
       )}
+      {halaman === "rekap" && db && <Backup db={db} />}
+      {halaman === "rekap" && (
+        <Riwayat
+          sesi={sesi}
+          tugas={tugas}
+          jurnal={jurnal}
+          bukaJurnal={(t) => { setTanggal(t); setHalaman("jurnal"); }}
+        />
+      )}
+      {halaman === "ide" && db && <Ide db={db} />}
     </main>
   );
 }
