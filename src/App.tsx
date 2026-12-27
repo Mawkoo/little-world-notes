@@ -473,7 +473,7 @@ function App() {
       {halaman === "rumah" && (
         <>
           <Hadiah klaim={klaim} ambil={(kunci, n) => ubahRutin("INSERT OR IGNORE INTO klaim VALUES ($1, $2)", [kunci, n])} />
-          <section className={`dunia ${malam ? "malam" : ""} ${DEKOR.filter((x) => x.id.startsWith("tema-") && dipasang(x.id)).map((x) => x.id).join(" ")}`}>
+          <section onClick={ajakMain} className={`dunia ${malam ? "malam" : ""} ${DEKOR.filter((x) => x.id.startsWith("tema-") && dipasang(x.id)).map((x) => x.id).join(" ")}`}>
             <span className="jam">
               🕒 {kini.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
             </span>
