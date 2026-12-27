@@ -77,10 +77,16 @@ export default function Widget() {
         <div className="pegangan" data-tauri-drag-region>📝 Hari ini (geser di sini)</div>
         <button className="tutup" onClick={() => getCurrentWindow().close()}>✕</button>
         {daftar.length === 0 && <p>Beres semua! 🎉</p>}
-        {daftar.map((b) => (
-          <label key={b.jenis + b.id}>
-            <input type="checkbox" checked={false} onChange={() => centang(b)} /> {b.nama}
-          </label>
+        {["tugas", "rutin"].map((jenis) => (
+          <div key={jenis}>
+            <b>{jenis === "tugas" ? "📌 Tugas" : "🌞 Rutinitas"}</b>
+            {daftar.filter((b) => b.jenis === jenis).map((b) => (
+              <label key={b.id}>
+                <input type="checkbox" checked={false} onChange={() => centang(b)} /> {b.nama}
+              </label>
+            ))}
+            {daftar.every((b) => b.jenis !== jenis) && <p>Kosong ✨</p>}
+          </div>
         ))}
       </div>
     </div>

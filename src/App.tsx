@@ -10,6 +10,10 @@ import StatusPet from "./StatusPet";
 import Hadiah, { Klaim } from "./Hadiah";
 import Riwayat from "./Riwayat";
 import Ide from "./Ide";
+import Achievement from "./Achievement";
+import AlbumKenangan from "./Kenangan";
+import Kalender from "./Kalender";
+import Rangkuman from "./Rangkuman";
 
 const gambar: Record<string, string[]> = {
   oyen: [coco, cocoMerem],
@@ -34,6 +38,12 @@ const DEKOR = [
   { id: "rumah", nama: "Rumah Kucing", ikon: "🏠", harga: 80 },
   { id: "teratai", nama: "Teratai", ikon: "🪷", harga: 40 },
   { id: "benang", nama: "Bola Benang", ikon: "🧶", harga: 25 },
+  { id: "sakura", nama: "Sakura", ikon: "🌸", harga: 35 },
+  { id: "kasur", nama: "Tempat Tidur", ikon: "🛏️", harga: 60 },
+  { id: "boneka", nama: "Boneka", ikon: "🧸", harga: 45 },
+  { id: "karpet", nama: "Karpet", ikon: "🟪", harga: 50 },
+  { id: "tema-senja", nama: "Langit Senja", ikon: "🌇", harga: 100 },
+  { id: "tema-permen", nama: "Langit Permen", ikon: "🍬", harga: 100 },
 ];
 
 type Sesi = { id: number; waktu: number; koin: number };
@@ -63,6 +73,8 @@ function App() {
       const [, setDetak] = useState(0);
       const [stok, setStok] = useState<Stok[]>([]);
       const [dekor, setDekor] = useState<{ id: string }[]>([]);
+      const [disimpan, setDisimpan] = useState<{ id: string }[]>([]);
+      const dipasang = (id: string) => dekor.some((x) => x.id === id) && !disimpan.some((x) => x.id === id);
       const [rutin, setRutin] = useState<Rutin[]>([]);
       const [centang, setCentang] = useState<Centang[]>([]);
       const [rutinBaru, setRutinBaru] = useState("");
@@ -105,6 +117,7 @@ function App() {
         setRutin(await d.select<Rutin[]>("SELECT * FROM rutin WHERE dihapus = 0"));
         setCentang(await d.select<Centang[]>("SELECT * FROM centang"));
         setKlaim(await d.select<Klaim[]>("SELECT * FROM klaim"));
+        setDisimpan(await d.select<{ id: string }[]>("SELECT * FROM simpanan"));
       }
 
       useEffect(() => {
@@ -141,6 +154,8 @@ function App() {
           await d.execute("CREATE TABLE IF NOT EXISTS centang (rutin_id INTEGER, tanggal TEXT, PRIMARY KEY (rutin_id, tanggal))");
           await d.execute("CREATE TABLE IF NOT EXISTS klaim (kunci TEXT PRIMARY KEY, koin INTEGER)");
           await d.execute("CREATE TABLE IF NOT EXISTS catatan (id INTEGER PRIMARY KEY, jenis TEXT, isi TEXT)");
+          await d.execute("CREATE TABLE IF NOT EXISTS simpanan (id TEXT PRIMARY KEY)");
+          await d.execute("CREATE TABLE IF NOT EXISTS kenangan (id INTEGER PRIMARY KEY, tanggal TEXT, judul TEXT, cerita TEXT, kunci TEXT UNIQUE)");
           setDb(d);
           await muat(d);
         }
@@ -195,6 +210,7 @@ function App() {
         if (!db) return;
         await db.execute("UPDATE tugas SET selesai = 1, selesai_pada = $1 WHERE id = $2", [Date.now(), id]);
         await muat(db);
+        rayakan();
       }
 
       async function hapus(id: number) {
@@ -228,6 +244,27 @@ function App() {
       const [gerak, setGerak] = useState<Record<string, boolean>>({});
       const [mainan, setMainan] = useState<{ x: number; id: string } | null>(null);
       const sibuk = useRef(false);
+      const [reaksi, setReaksi] = useState(false);
+      const [bareng, setBareng] = useState(false);
+
+      function rayakan() {
+        setReaksi(true);
+        setTimeout(() => setReaksi(false), 3000);
+      }
+
+      useEffect(() => {
+        const t = setInterval(() => {
+          const j = new Date().getHours();
+          if (sibuk.current || j >= 22 || j < 5) return;
+          sibuk.current = true;
+          setPosisi({ oyen: 30, katak: 52 });
+          setGerak({ oyen: true, katak: true });
+          setBareng(true);
+          setTimeout(() => setGerak({}), 2500);
+          setTimeout(() => { setBareng(false); sibuk.current = false; }, 7000);
+        }, 25000);
+        return () => clearInterval(t);
+      }, []);
 
       function ajakMain(e: React.MouseEvent<HTMLElement>) {
         const jamNow = new Date().getHours();
@@ -429,12 +466,14 @@ function App() {
         <button className={halaman === "rekap" ? "aktif" : ""} onClick={() => setHalaman("rekap")}>📊 Rekap</button>
         <button className={halaman === "ngobrol" ? "aktif" : ""} onClick={() => setHalaman("ngobrol")}>💬 Ngobrol</button>
         <button className={halaman === "ide" ? "aktif" : ""} onClick={() => setHalaman("ide")}>💡 Ide</button>
+        <button className={halaman === "kenangan" ? "aktif" : ""} onClick={() => setHalaman("kenangan")}>📖 Kenangan</button>
+        <button className={halaman === "kalender" ? "aktif" : ""} onClick={() => setHalaman("kalender")}>🗓️ Kalender</button>
       </nav>
 
       {halaman === "rumah" && (
         <>
           <Hadiah klaim={klaim} ambil={(kunci, n) => ubahRutin("INSERT OR IGNORE INTO klaim VALUES ($1, $2)", [kunci, n])} />
-          <section className={malam ? "dunia malam" : "dunia"} onClick={ajakMain}>
+          <section className={`dunia ${malam ? "malam" : ""} ${DEKOR.filter((x) => x.id.startsWith("tema-") && dipasang(x.id)).map((x) => x.id).join(" ")}`}>
             <span className="jam">
               🕒 {kini.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
             </span>
@@ -442,12 +481,13 @@ function App() {
             <span className="hiasan pohon">🌳</span>
             <span className="hiasan bunga">🌷</span>
             <div className="kolam" />
+            {klaim.some((k) => k.kunci === "badge-tugas50") && <span className="hiasan piala">🏆</span>}
             {mainan && (
               <span className="mainan" style={{ left: `${mainan.x}%` }}>
                 {mainan.id === "oyen" ? "🧶" : "🪰"}
               </span>
             )}
-            {DEKOR.filter((x) => punya(x.id)).map((x) => (
+            {DEKOR.filter((x) => dipasang(x.id)).map((x) => (
               <span key={x.id} className={`hiasan dekor-${x.id}`}>{x.ikon}</span>
             ))}
 
@@ -456,7 +496,9 @@ function App() {
               const aksi = tidur ? "tidur" : gerak[h.id] ? "jalan" : "diam";
               return (
                 <div key={h.id} className={`warga w-${h.id} ${aksi}`} style={{ left: `${posisi[h.id]}%` }} onClick={(e) => { e.stopPropagation(); elus(h.id); }}>
-                  <span className="balon">{tidur ? "Zzz 💤" : ngomong(h)}</span>
+                  <span className="balon">
+                    {bareng ? (h.id === "oyen" ? "Main yuk! 🧶" : "Kwok, ayo! 💕") : tidur ? "Zzz 💤" : ngomong(h)}
+                  </span>
                   {disayang === h.id && <span className="hati">❤️</span>}
                   <img className="pet" src={gambar[h.id][tidur || merem ? 1 : 0]} alt={h.id} />
                 </div>
@@ -498,7 +540,7 @@ function App() {
                   type="checkbox"
                   checked={sudah(r.id)}
                   disabled={sudah(r.id)}
-                  onChange={() => ubahRutin("INSERT OR IGNORE INTO centang VALUES ($1, $2)", [r.id, hariIni()])}
+                  onChange={() => { ubahRutin("INSERT OR IGNORE INTO centang VALUES ($1, $2)", [r.id, hariIni()]); rayakan(); }}
                 />
                 <span>{r.nama}</span>
                 <button onClick={() => ubahRutin("UPDATE rutin SET dihapus = 1 WHERE id = $1", [r.id])}>🗑️</button>
@@ -545,9 +587,15 @@ function App() {
               <div className="card" key={x.id}>
                 <div className="ikon">{x.ikon}</div>
                 <p><b>{x.nama}</b></p>
-                <button onClick={() => beliDekor(x.id, x.harga)} disabled={punya(x.id) || koin < x.harga}>
-                  {punya(x.id) ? "Punya ✅" : `${x.harga} 🪙`}
-                </button>
+                {punya(x.id) ? (
+                  <button onClick={() => ubahRutin(
+                    dipasang(x.id) ? "INSERT INTO simpanan VALUES ($1)" : "DELETE FROM simpanan WHERE id = $1", [x.id]
+                  )}>
+                    {dipasang(x.id) ? "Simpan 📦" : "Pasang ✨"}
+                  </button>
+                ) : (
+                  <button onClick={() => beliDekor(x.id, x.harga)} disabled={koin < x.harga}>{x.harga} 🪙</button>
+                )}
               </div>
             ))}
           </section>
@@ -676,6 +724,42 @@ function App() {
         />
       )}
       {halaman === "ide" && db && <Ide db={db} />}
+
+      {reaksi && (
+        <div className="pesta">
+          <img src={coco} alt="Coco" />
+          <b>Yeay, kamu hebat! 🎉</b>
+          <img src={kodok} alt="Piyung" />
+        </div>
+      )}
+
+      {halaman === "rekap" && (
+        <Achievement
+          tugas={tugas.filter((t) => t.selesai).length}
+          menit={Math.round((sesi.reduce((n, s) => n + s.koin, 0) * 25) / 15)}
+          jurnal={jurnal.filter((j) => j.isi.trim() !== "").length}
+          rutin={centang.length}
+          klaim={klaim}
+          ambil={(kunci, n) => ubahRutin("INSERT OR IGNORE INTO klaim VALUES ($1, $2)", [kunci, n])}
+        />
+      )}
+
+      {halaman === "kenangan" && db && <AlbumKenangan db={db} klaim={klaim} />}
+      {halaman === "kalender" && <Kalender tugas={tugas} sesi={sesi} jurnal={jurnal} rutin={rutin} centang={centang} />}
+      {halaman === "rekap" && (() => {
+        const awal = new Date();
+        awal.setHours(0, 0, 0, 0);
+        awal.setDate(awal.getDate() - 6);
+        const baru = (w: number) => w >= awal.getTime();
+        return (
+          <Rangkuman
+            tugas={tugas.filter((t) => t.selesai_pada && baru(t.selesai_pada)).length}
+            fokus={sesi.filter((s) => baru(s.waktu)).length}
+            rutin={centang.filter((c) => c.tanggal >= awal.toLocaleDateString("sv-SE")).length}
+            jurnal={jurnal}
+          />
+        );
+      })()}
     </main>
   );
 }
