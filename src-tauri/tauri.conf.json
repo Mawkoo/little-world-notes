@@ -15,6 +15,20 @@
         "title": "little-world",
         "width": 800,
         "height": 600
+      },
+      {
+        "label": "widget",
+        "title": "Little Widget",
+        "width": 280,
+        "height": 460,
+        "x": 60,
+        "y": 60,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "resizable": true,
+        "skipTaskbar": true,
+        "alwaysOnBottom": true
       }
     ],
     "security": {

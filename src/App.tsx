@@ -406,6 +406,13 @@ function App() {
         );
       }
 
+      useEffect(() => {
+        if (!db) return;
+        const segarkan = () => muat(db);
+        window.addEventListener("focus", segarkan);
+        return () => window.removeEventListener("focus", segarkan);
+      }, [db]);
+
   return (
     <main className="dashboard">
       <header className="topbar">
