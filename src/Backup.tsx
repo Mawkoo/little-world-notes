@@ -2,7 +2,7 @@ import Database from "@tauri-apps/plugin-sql";
 import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 
-const TABEL = ["tugas", "hewan", "nama_hewan", "stok", "sesi", "jurnal", "dekor", "rutin", "centang", "klaim", "catatan", "simpanan"];
+const TABEL = ["tugas", "hewan", "nama_hewan", "stok", "sesi", "jurnal", "dekor", "rutin", "centang", "klaim", "catatan", "simpanan", "quest"];
 const FILTER = [{ name: "Backup", extensions: ["json"] }];
 
 export default function Backup({ db }: { db: Database }) {

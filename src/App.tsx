@@ -14,6 +14,7 @@ import Achievement from "./Achievement";
 import AlbumKenangan from "./Kenangan";
 import Kalender from "./Kalender";
 import Rangkuman from "./Rangkuman";
+import Misi, { Quest } from "./Misi";
 
 const gambar: Record<string, string[]> = {
   oyen: [coco, cocoMerem],
@@ -98,7 +99,8 @@ function App() {
         hewan.reduce((total, h) => total + h.makan * 10, 0) +
         MAKANAN.reduce((total, m) => total + (stok.find((s) => s.id === m.id)?.dibeli ?? 0) * m.harga, 0);
       const [klaim, setKlaim] = useState<Klaim[]>([]);
-      const koin = tugas.filter((t) => t.selesai).length * 20 + sesi.reduce((total, s) => total + s.koin, 0) - terpakai - belanjaDekor + centang.length * 5 + klaim.reduce((n, k) => n + k.koin, 0);
+      const [quest, setQuest] = useState<Quest[]>([]);
+      const koin = tugas.filter((t) => t.selesai).length * 20 + sesi.reduce((total, s) => total + s.koin, 0) - terpakai - belanjaDekor + centang.length * 5 + klaim.reduce((n, k) => n + k.koin, 0) + quest.filter((q) => q.selesai).length * 15;
 
       async function muat(d: Database) {
         const data = await d.select<Tugas[]>("SELECT * FROM tugas");
@@ -118,6 +120,7 @@ function App() {
         setCentang(await d.select<Centang[]>("SELECT * FROM centang"));
         setKlaim(await d.select<Klaim[]>("SELECT * FROM klaim"));
         setDisimpan(await d.select<{ id: string }[]>("SELECT * FROM simpanan"));
+        setQuest(await d.select<Quest[]>("SELECT * FROM quest"));
       }
 
       useEffect(() => {
@@ -156,6 +159,8 @@ function App() {
           await d.execute("CREATE TABLE IF NOT EXISTS catatan (id INTEGER PRIMARY KEY, jenis TEXT, isi TEXT)");
           await d.execute("CREATE TABLE IF NOT EXISTS simpanan (id TEXT PRIMARY KEY)");
           await d.execute("CREATE TABLE IF NOT EXISTS kenangan (id INTEGER PRIMARY KEY, tanggal TEXT, judul TEXT, cerita TEXT, kunci TEXT UNIQUE)");
+          await d.execute("ALTER TABLE kenangan ADD COLUMN foto TEXT").catch(() => {});
+          await d.execute("CREATE TABLE IF NOT EXISTS quest (id INTEGER PRIMARY KEY, tanggal TEXT, nama TEXT, selesai INTEGER)");
           setDb(d);
           await muat(d);
         }
@@ -438,7 +443,7 @@ function App() {
       }
 
       function hitungExp(h: Hewan) {
-        return h.makan * 20 + MAKANAN.filter((m) => m.untuk === h.id).reduce(
+                return quest.filter((q) => q.selesai).length * 25 + h.makan * 20 + MAKANAN.filter((m) => m.untuk === h.id).reduce(
           (total, m) => total + (stok.find((s) => s.id === m.id)?.dipakai ?? 0) * m.kenyang, 0
         );
       }
@@ -450,6 +455,9 @@ function App() {
         return () => window.removeEventListener("focus", segarkan);
       }, [db]);
 
+      const [menuBuka, setMenuBuka] = useState(false);
+      const diHP = /Android/i.test(navigator.userAgent);
+
   return (
     <main className="dashboard">
       <header className="topbar">
@@ -457,14 +465,15 @@ function App() {
         <span className="coin">🪙 {koin}</span>
       </header>
 
-      <nav className="menu">
+      {diHP && <button onClick={() => setMenuBuka(!menuBuka)}>{menuBuka ? "✕ Tutup" : "☰ Menu"}</button>}
+      <nav className={diHP && !menuBuka ? "menu tutup-laci" : "menu"} onClick={() => setMenuBuka(false)}>
         <button className={halaman === "rumah" ? "aktif" : ""} onClick={() => setHalaman("rumah")}>🏡 Rumah</button>
         <button className={halaman === "catatan" ? "aktif" : ""} onClick={() => setHalaman("catatan")}>📒 Catatan</button>
         <button className={halaman === "toko" ? "aktif" : ""} onClick={() => setHalaman("toko")}>🛒 Toko</button>
         <button className={halaman === "fokus" ? "aktif" : ""} onClick={() => setHalaman("fokus")}>⏱️ Fokus</button>
         <button className={halaman === "jurnal" ? "aktif" : ""} onClick={() => setHalaman("jurnal")}>📔 Jurnal</button>
         <button className={halaman === "rekap" ? "aktif" : ""} onClick={() => setHalaman("rekap")}>📊 Rekap</button>
-        <button className={halaman === "ngobrol" ? "aktif" : ""} onClick={() => setHalaman("ngobrol")}>💬 Ngobrol</button>
+        {!diHP && <button className={halaman === "ngobrol" ? "aktif" : ""} onClick={() => setHalaman("ngobrol")}>💬 Ngobrol</button>}
         <button className={halaman === "ide" ? "aktif" : ""} onClick={() => setHalaman("ide")}>💡 Ide</button>
         <button className={halaman === "kenangan" ? "aktif" : ""} onClick={() => setHalaman("kenangan")}>📖 Kenangan</button>
         <button className={halaman === "kalender" ? "aktif" : ""} onClick={() => setHalaman("kalender")}>🗓️ Kalender</button>
@@ -505,6 +514,8 @@ function App() {
               );
             })}
           </section>
+
+          {diHP && <Misi quest={quest} klaim={klaim} jalankan={ubahRutin} />}
 
           <section className="pets">
             {hewan.map((h) => (
@@ -746,7 +757,7 @@ function App() {
 
       {halaman === "kenangan" && db && <AlbumKenangan db={db} klaim={klaim} />}
       {halaman === "kalender" && <Kalender tugas={tugas} sesi={sesi} jurnal={jurnal} rutin={rutin} centang={centang} />}
-      {halaman === "rekap" && (() => {
+      {halaman === "rekap" && !diHP && (() => {
         const awal = new Date();
         awal.setHours(0, 0, 0, 0);
         awal.setDate(awal.getDate() - 6);
